@@ -4,7 +4,6 @@ import { MongoClient } from "mongodb";
 import dotenv from "dotenv";
 dotenv.config();
 
-
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -26,9 +25,58 @@ export async function connectToMongoDB() {
 }
 
 const connectedClient = await connectToMongoDB();
+const database = connectedClient.db("mentorlagbe");
+const users = database.collection("user");
+const tutions = database.collection("tutions");
 
 app.get("/", (req, res) => {
   res.send("Mentor Lagbe Server is running");
+});
+//Users Related API
+app.get("/users", async (req, res) => {
+  const result = await users.find({}).toArray();
+  res.send(result);
+});
+
+//Tution Post API
+app.post("/tutions", async (req, res) => {
+  const tution = req.body;
+  const result = await tutions.insertOne(tution);
+  res.send(result);
+});
+
+//Tution Data Find By User Id
+app.get("/tutions", async (req, res) => {
+  const query = {};
+
+  if (req.query) {
+    if (req.query.mode) {
+      query.mode = req.query.mode;
+    }
+    if (req.query.classLevel) {
+      query.classLevel = req.query.classLevel;
+    }
+    if (req.query.subject) {
+      query.subject = req.query.subject;
+    }
+    if (req.query.postId && req.query.postId !== "undefined") {
+      try {
+        const { ObjectId } = require("mongodb");
+        query.postId = new ObjectId(req.query.postId);
+      } catch {
+        query.postId = req.query.postId;
+      }
+    }
+    if (req.query.search) {
+      query.$or = [
+        { subject: { $regex: req.query.search, $options: "i" } },
+        { mode: { $regex: req.query.search, $options: "i" } },
+      ];
+    }
+  }
+  const cursor = tutions.find(query);
+  const result = await cursor.toArray();
+  res.send(result);
 });
 
 app.listen(PORT, () => {
