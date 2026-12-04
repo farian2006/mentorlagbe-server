@@ -78,6 +78,8 @@ app.get("/tutions", async (req, res) => {
   const result = await cursor.toArray();
   res.send(result);
 });
+//Tution Delete API
+
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
