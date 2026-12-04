@@ -1,6 +1,6 @@
 import express from "express";
 import cors from "cors";
-import { MongoClient } from "mongodb";
+import { MongoClient, ObjectId } from "mongodb";
 import dotenv from "dotenv";
 dotenv.config();
 
@@ -78,9 +78,42 @@ app.get("/tutions", async (req, res) => {
   const result = await cursor.toArray();
   res.send(result);
 });
+//Tution Status Toggle API
+app.patch("/tutions/:id/status", async (req, res) => {
+  const { id } = req.params;
+  const { isActive } = req.body;
+
+  if (typeof isActive !== "boolean") {
+    return res
+      .status(400)
+      .send({ success: false, error: "isActive must be a boolean" });
+  }
+  try {
+    const result = await tutions.updateOne(
+      { postId: id },
+      { $set: { isActive: isActive } },
+    );
+
+    if (result.matchedCount === 0) {
+      return res
+        .status(404)
+        .send({ success: false, error: "Tution not found" });
+    }
+
+    res.send({ success: true, data: { id, isActive } });
+  } catch (err) {
+    res
+      .status(500)
+      .send({ success: false, error: "Failed to toggle tution status" });
+  }
+});
 //Tution Delete API
-
-
+app.delete("/tutions/:id", async (req, res) => {
+  const id = req.params.id;
+  const query = { _id: new ObjectId(id) };
+  const result = await tutions.deleteOne(query);
+  res.send(result);
+});
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });
