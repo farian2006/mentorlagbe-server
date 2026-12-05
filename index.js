@@ -60,12 +60,7 @@ app.get("/tutions", async (req, res) => {
       query.subject = req.query.subject;
     }
     if (req.query.postId && req.query.postId !== "undefined") {
-      try {
-        const { ObjectId } = require("mongodb");
-        query.postId = new ObjectId(req.query.postId);
-      } catch {
-        query.postId = req.query.postId;
-      }
+     query.postId=req.query.postId
     }
     if (req.query.search) {
       query.$or = [
