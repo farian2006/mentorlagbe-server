@@ -45,6 +45,42 @@ app.post("/tutions", async (req, res) => {
   res.send(result);
 });
 
+//Tution Post Update API
+app.patch("/tutions/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { title, subject, mode, fee, level, location, daysPerWeek } =
+      req.body;
+
+    const updateData = {};
+    if (title !== undefined) updateData.title = title;
+    if (subject !== undefined) updateData.subject = subject;
+    if (mode !== undefined) updateData.mode = mode;
+    if (fee !== undefined) updateData.fee = fee;
+    if (level !== undefined) updateData.classLevel = level;
+    if (location !== undefined) updateData.location = location;
+    if (daysPerWeek !== undefined) updateData.daysPerWeek = daysPerWeek;
+
+    if (Object.keys(updateData).length === 0) {
+      return res.status(400).json({ error: "No fields to update" });
+    }
+
+    const filter = buildIdFilter(id);
+
+    const result = await tutions.updateOne(filter, { $set: updateData });
+
+    if (result.matchedCount === 0) {
+      return res.status(404).json({ error: "Tution not found" });
+    }
+
+    const updated = await tutions.findOne(filter);
+    res.json(updated);
+  } catch (error) {
+    console.error("Update tution error:", error);
+    res.status(500).json({ error: "Failed to update tution" });
+  }
+});
+
 //Tution Data Find By User Id
 app.get("/tutions", async (req, res) => {
   const query = {};
@@ -60,7 +96,7 @@ app.get("/tutions", async (req, res) => {
       query.subject = req.query.subject;
     }
     if (req.query.postId && req.query.postId !== "undefined") {
-     query.postId=req.query.postId
+      query.postId = req.query.postId;
     }
     if (req.query.search) {
       query.$or = [
@@ -84,10 +120,9 @@ app.patch("/tutions/:id/status", async (req, res) => {
       .send({ success: false, error: "isActive must be a boolean" });
   }
   try {
-    const result = await tutions.updateOne(
-      { postId: id },
-      { $set: { isActive: isActive } },
-    );
+    const result = await tutions.updateOne(buildIdFilter(id), {
+      $set: { isActive },
+    });
 
     if (result.matchedCount === 0) {
       return res
@@ -97,6 +132,7 @@ app.patch("/tutions/:id/status", async (req, res) => {
 
     res.send({ success: true, data: { id, isActive } });
   } catch (err) {
+    console.error("Toggle tution status error:", err);
     res
       .status(500)
       .send({ success: false, error: "Failed to toggle tution status" });
