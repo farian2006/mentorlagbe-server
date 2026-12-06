@@ -29,6 +29,14 @@ const database = connectedClient.db("mentorlagbe");
 const users = database.collection("user");
 const tutions = database.collection("tutions");
 
+const buildIdFilter = (id) => {
+  const conditions = [{ postId: id }];
+  if (/^[a-f\d]{24}$/i.test(id)) {
+    conditions.push({ _id: new ObjectId(id) });
+  }
+  return { $or: conditions };
+};
+
 app.get("/", (req, res) => {
   res.send("Mentor Lagbe Server is running");
 });
@@ -101,7 +109,9 @@ app.get("/tutions", async (req, res) => {
     if (req.query.search) {
       query.$or = [
         { subject: { $regex: req.query.search, $options: "i" } },
+        { title: { $regex: req.query.search, $options: "i" } },
         { mode: { $regex: req.query.search, $options: "i" } },
+        { classLevel: { $regex: req.query.search, $options: "i" } },
       ];
     }
   }
@@ -145,6 +155,15 @@ app.delete("/tutions/:id", async (req, res) => {
   const result = await tutions.deleteOne(query);
   res.send(result);
 });
+
+//Tution Details API
+app.get("/tutions/:id", async (req, res) => {
+  const id = req.params.id;
+  const query = { _id: new ObjectId(id) };
+  const result = await tutions.findOne(query);
+  res.send(result);
+});
+
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
 });
