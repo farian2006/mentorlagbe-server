@@ -28,6 +28,7 @@ const connectedClient = await connectToMongoDB();
 const database = connectedClient.db("mentorlagbe");
 const users = database.collection("user");
 const tutions = database.collection("tutions");
+const applications = database.collection("applications");
 
 const buildIdFilter = (id) => {
   const conditions = [{ postId: id }];
@@ -162,6 +163,53 @@ app.get("/tutions/:id", async (req, res) => {
   const query = { _id: new ObjectId(id) };
   const result = await tutions.findOne(query);
   res.send(result);
+});
+//Application Related API
+app.post("/applications", async (req, res) => {
+  try {
+    const { userId, tutionId } = req.body;
+
+    if (!userId || !tutionId) {
+      return res.status(400).send({ message: "Invalid data" });
+    }
+
+    const existing = await applications.findOne({ userId, tutionId });
+    if (existing) {
+      return res.status(409).send({ message: "Already applied" });
+    }
+
+    const result = await applications.insertOne({
+      ...req.body,
+      status: "pending",
+    });
+    res.status(201).send({ insertedId: result.insertedId });
+  } catch (error) {
+    console.error(error);
+    res.status(500).send({ message: "Server error" });
+  }
+});
+app.get("/applications", async (req, res) => {
+  const query = {};
+  if (req.query.applicantId) {
+    query.userId = req.query.applicantId;
+  }
+
+  if (req.query.postId) {
+    query.postId = req.query.postId;
+  }
+  const cursor = applications.find(query);
+  const result = await cursor.toArray();
+  res.send(result);
+});
+
+//Applications Count
+app.get("/applications/count", async (req, res) => {
+  const query = {};
+  if (req.query.applicantId) {
+    query.userId = req.query.applicantId;
+  }
+  const result = await applications.countDocuments(query);
+  res.send({ count: result });
 });
 
 app.listen(PORT, () => {
