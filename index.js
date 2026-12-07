@@ -2,10 +2,13 @@ import express from "express";
 import cors from "cors";
 import { MongoClient, ObjectId } from "mongodb";
 import dotenv from "dotenv";
+import Stripe from "stripe";
+
 dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 app.use(express.json());
 app.use(cors());
@@ -29,6 +32,7 @@ const database = connectedClient.db("mentorlagbe");
 const users = database.collection("user");
 const tutions = database.collection("tutions");
 const applications = database.collection("applications");
+const payments = database.collection("payments");
 
 const buildIdFilter = (id) => {
   const conditions = [{ postId: id }];
@@ -210,6 +214,89 @@ app.get("/applications/count", async (req, res) => {
   }
   const result = await applications.countDocuments(query);
   res.send({ count: result });
+});
+
+//Payments Related API
+
+app.post("/payments/checkout-verify", async (req, res) => {
+  try {
+    const { sessionId } = req.body;
+
+    if (!sessionId) {
+      return res.status(400).send({
+        success: false,
+        message: "Session ID is required",
+      });
+    }
+
+    const session = await stripe.checkout.sessions.retrieve(sessionId);
+
+    const {
+      id,
+      status,
+      payment_status,
+      customer_email,
+      metadata,
+      payment_intent,
+      amount_total,
+      currency,
+    } = session;
+
+    if (status !== "complete" || payment_status !== "paid") {
+      return res.status(400).send({
+        success: false,
+        message: "Payment verification failed",
+      });
+    }
+
+    const payment = {
+      userId: metadata.userId,
+      userEmail: metadata.userEmail || customer_email,
+      userName: metadata.userName,
+      planName: metadata.planName,
+      role:metadata.userRole,
+      amount: amount_total,
+      currency:currency,
+      transactionId: payment_intent,
+      stripeSessionId: id,
+      paymentStatus: payment_status,
+      paymentDate: new Date(),
+    };
+
+    const existingPayment = await payments.findOne({
+      stripeSessionId: id,
+    });
+
+    if (existingPayment) {
+      return res.send({
+        success: true,
+        message: "Payment already verified",
+        payment: existingPayment,
+      });
+    }
+
+    const result = await payments.insertOne(payment);
+
+    const updateResult = await users.updateOne(
+      { _id: new ObjectId(metadata.userId) },
+      {
+        $set: {
+          plan: "pro",
+        },
+      },
+    );
+
+    res.send({
+      success: true,
+      result,
+      updateResult,
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: error.message,
+    });
+  }
 });
 
 app.listen(PORT, () => {
