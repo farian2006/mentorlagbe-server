@@ -58,6 +58,14 @@ app.post("/tutions", async (req, res) => {
   res.send(result);
 });
 
+app.get("/featured-tutions", async (req, res) => {
+  const result = await tutions
+    .find({ approvalStatus: "approved", isActive: true })
+    .limit(6)
+    .toArray();
+  res.send(result);
+});
+
 //Tution Post Update API
 app.patch("/tutions/:id", async (req, res) => {
   try {
@@ -254,9 +262,9 @@ app.post("/payments/checkout-verify", async (req, res) => {
       userEmail: metadata.userEmail || customer_email,
       userName: metadata.userName,
       planName: metadata.planName,
-      role:metadata.userRole,
+      role: metadata.userRole,
       amount: amount_total,
-      currency:currency,
+      currency: currency,
       transactionId: payment_intent,
       stripeSessionId: id,
       paymentStatus: payment_status,
