@@ -171,17 +171,24 @@ app.delete("/tutions/:id", async (req, res) => {
 
 //Tution Details API
 app.get("/tutions/:id", async (req, res) => {
-  const id = req.params.id;
-  const query = { _id: new ObjectId(id) };
-  const result = await tutions.findOne(query);
+  const { id } = req.params;
+  if (!ObjectId.isValid(id)) {
+    return res.status(400).send({ message: "Invalid id" });
+  }
+
+  const result = await tutions.findOne({ _id: new ObjectId(id) });
+  if (!result) {
+    return res.status(404).send({ message: "Tuition not found" });
+  }
+
   res.send(result);
 });
 
 app.get("/tutions/by-post-id/:postId", async (req, res) => {
   const { postId } = req.params;
-  const tution = await tutions.findOne({ postId });
-  if (!tution) return res.status(404).send({ message: "Not found" });
-  res.send(tution);
+  const tuition = await tutions.findOne({ postId });
+  if (!tuition) return res.status(404).send({ message: "Not found" });
+  res.send(tuition);
 });
 //Application Related API
 app.post("/applications", async (req, res) => {
@@ -215,18 +222,31 @@ app.get("/applications/count", async (req, res) => {
 
 app.get("/applications", async (req, res) => {
   try {
-    const { teacherId, applicantId } = req.query;
+    const teacherId = req.query.teacherId;
     if (!teacherId) {
       return res.status(401).send({ message: "Unauthorized" });
     }
 
-    const query = { tutionId: teacherId };
-    if (applicantId) query.userId = applicantId;
+    const teacherTuitions = await tutions.find({ teacherId }).toArray();
+    const teacherPostIds = teacherTuitions.map((t) => t.postId);
+
+    let query = { tutionId: { $in: teacherPostIds } };
+    if (req.query.applicantId) query.userId = req.query.applicantId;
+    if (req.query.tutionId) query.tutionId = req.query.tutionId;
 
     const result = await applications.find(query).toArray();
-    res.send(result);
+
+    const titles = Object.fromEntries(
+      teacherTuitions.map((p) => [p.postId, p.title]),
+    );
+
+    res.send(
+      result.map((a) => ({
+        ...a,
+        tutionTitle: titles[a.tutionId] || "N/A",
+      })),
+    );
   } catch (err) {
-    console.error(err);
     res.status(500).send({ message: "Failed to load applications" });
   }
 });
