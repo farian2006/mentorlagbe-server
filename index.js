@@ -176,6 +176,13 @@ app.get("/tutions/:id", async (req, res) => {
   const result = await tutions.findOne(query);
   res.send(result);
 });
+
+app.get("/tutions/by-post-id/:postId", async (req, res) => {
+  const { postId } = req.params;
+  const tution = await tutions.findOne({ postId });
+  if (!tution) return res.status(404).send({ message: "Not found" });
+  res.send(tution);
+});
 //Application Related API
 app.post("/applications", async (req, res) => {
   try {
@@ -183,11 +190,6 @@ app.post("/applications", async (req, res) => {
 
     if (!userId || !tutionId) {
       return res.status(400).send({ message: "Invalid data" });
-    }
-
-    const existing = await applications.findOne({ userId, tutionId });
-    if (existing) {
-      return res.status(409).send({ message: "Already applied" });
     }
 
     const result = await applications.insertOne({
@@ -213,26 +215,18 @@ app.get("/applications/count", async (req, res) => {
 
 app.get("/applications", async (req, res) => {
   try {
-    const query = {};
-    if (req.query.applicantId) {
-      query.userId = req.query.applicantId;
-    }
-    if (req.query.tutionId) {
-      query.tutionId = req.query.tutionId;
+    const { teacherId, applicantId } = req.query;
+    if (!teacherId) {
+      return res.status(401).send({ message: "Unauthorized" });
     }
 
+    const query = { tutionId: teacherId };
+    if (applicantId) query.userId = applicantId;
+
     const result = await applications.find(query).toArray();
-    const ids = result
-      .filter((a) => ObjectId.isValid(a.tutionId))
-      .map((a) => new ObjectId(a.tutionId));
-    const posts = await tutions.find({ _id: { $in: ids } }).toArray();
-    const titles = Object.fromEntries(
-      posts.map((p) => [p._id.toString(), p.title]),
-    );
-    res.send(
-      result.map((a) => ({ ...a, tutionTitle: titles[a.tutionId] || "N/A" })),
-    );
+    res.send(result);
   } catch (err) {
+    console.error(err);
     res.status(500).send({ message: "Failed to load applications" });
   }
 });
@@ -249,7 +243,6 @@ app.patch("/applications/:id", async (req, res) => {
       return res.status(400).send({ message: "Invalid request" });
     }
 
-   
     const user = await database
       .collection("user")
       .findOne({ _id: new ObjectId(userId) });
@@ -263,13 +256,9 @@ app.patch("/applications/:id", async (req, res) => {
       return res.status(404).send({ message: "Application not found" });
     }
 
-    const post = await tutions.findOne({
-      _id: new ObjectId(application.tutionId),
-    });
-    if (!post) {
-      return res.status(404).send({ message: "Tuition not found" });
+    if (application.tutionId !== userId) {
+      return res.status(403).send({ message: "Not your tuition post" });
     }
-    
 
     const result = await applications.updateOne({ _id }, { $set: { status } });
     res.send(result);
