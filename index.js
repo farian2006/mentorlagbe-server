@@ -200,19 +200,6 @@ app.post("/applications", async (req, res) => {
     res.status(500).send({ message: "Server error" });
   }
 });
-app.get("/applications", async (req, res) => {
-  const query = {};
-  if (req.query.applicantId) {
-    query.userId = req.query.applicantId;
-  }
-
-  if (req.query.postId) {
-    query.postId = req.query.postId;
-  }
-  const cursor = applications.find(query);
-  const result = await cursor.toArray();
-  res.send(result);
-});
 
 //Applications Count
 app.get("/applications/count", async (req, res) => {
@@ -224,8 +211,74 @@ app.get("/applications/count", async (req, res) => {
   res.send({ count: result });
 });
 
-//Payments Related API
+app.get("/applications", async (req, res) => {
+  try {
+    const query = {};
+    if (req.query.applicantId) {
+      query.userId = req.query.applicantId;
+    }
+    if (req.query.tutionId) {
+      query.tutionId = req.query.tutionId;
+    }
 
+    const result = await applications.find(query).toArray();
+    const ids = result
+      .filter((a) => ObjectId.isValid(a.tutionId))
+      .map((a) => new ObjectId(a.tutionId));
+    const posts = await tutions.find({ _id: { $in: ids } }).toArray();
+    const titles = Object.fromEntries(
+      posts.map((p) => [p._id.toString(), p.title]),
+    );
+    res.send(
+      result.map((a) => ({ ...a, tutionTitle: titles[a.tutionId] || "N/A" })),
+    );
+  } catch (err) {
+    res.status(500).send({ message: "Failed to load applications" });
+  }
+});
+//Application Status Update
+app.patch("/applications/:id", async (req, res) => {
+  try {
+    const { status, userId } = req.body;
+
+    if (
+      !ObjectId.isValid(req.params.id) ||
+      !ObjectId.isValid(userId) ||
+      !["approved", "rejected"].includes(status)
+    ) {
+      return res.status(400).send({ message: "Invalid request" });
+    }
+
+   
+    const user = await database
+      .collection("user")
+      .findOne({ _id: new ObjectId(userId) });
+    if (user?.role !== "Teacher") {
+      return res.status(403).send({ message: "Teachers only" });
+    }
+
+    const _id = new ObjectId(req.params.id);
+    const application = await applications.findOne({ _id });
+    if (!application) {
+      return res.status(404).send({ message: "Application not found" });
+    }
+
+    const post = await tutions.findOne({
+      _id: new ObjectId(application.tutionId),
+    });
+    if (!post) {
+      return res.status(404).send({ message: "Tuition not found" });
+    }
+    
+
+    const result = await applications.updateOne({ _id }, { $set: { status } });
+    res.send(result);
+  } catch (err) {
+    console.error(err);
+    res.status(500).send({ message: "Update failed" });
+  }
+});
+//Payments Related API
 app.post("/payments/checkout-verify", async (req, res) => {
   try {
     const { sessionId } = req.body;
