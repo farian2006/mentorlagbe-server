@@ -120,8 +120,8 @@ app.get("/tutions", async (req, res) => {
       query.postId = req.query.postId;
     }
 
-    if(req.query.teacherId){
-      query.postId=req.query.teacherId;
+    if (req.query.teacherId) {
+      query.postId = req.query.teacherId;
     }
     if (req.query.search) {
       query.$or = [
@@ -362,6 +362,25 @@ app.post("/payments/checkout-verify", async (req, res) => {
       success: false,
       message: error.message,
     });
+  }
+});
+//Teacher DashBoard OverView API
+app.get("/teachers/:teacherId/stats", async (req, res) => {
+  try {
+    const { teacherId } = req.params;
+
+    const posts = await tutions
+      .find({postId: teacherId }, { projection: {postId: 1 } })
+      .toArray();
+    const postIds = posts.map((p) => p.postId).filter(Boolean);
+
+    const totalApplicants = postIds.length
+      ? await applications.countDocuments({ tutionId: { $in: postIds } })
+      : 0;
+
+    res.send({ totalTutions: posts.length, totalApplicants });
+  } catch (err) {
+    res.status(500).send({ message: "Server Error" });
   }
 });
 
