@@ -119,6 +119,10 @@ app.get("/tutions", async (req, res) => {
     if (req.query.postId && req.query.postId !== "undefined") {
       query.postId = req.query.postId;
     }
+
+    if(req.query.teacherId){
+      query.postId=req.query.teacherId;
+    }
     if (req.query.search) {
       query.$or = [
         { subject: { $regex: req.query.search, $options: "i" } },
@@ -185,11 +189,16 @@ app.get("/tutions/:id", async (req, res) => {
 });
 
 app.get("/tutions/by-post-id/:postId", async (req, res) => {
-  const { postId } = req.params;
-  const tuition = await tutions.findOne({ postId });
-  if (!tuition) return res.status(404).send({ message: "Not found" });
-  res.send(tuition);
+  try {
+    const { postId } = req.params;
+    const tuition = await tutions.findOne({ postId });
+    if (!tuition) return res.status(404).send({ message: "Not found" });
+    res.send(tuition);
+  } catch (err) {
+    res.status(500).send({ message: "Server error" });
+  }
 });
+
 //Application Related API
 app.post("/applications", async (req, res) => {
   try {
@@ -227,29 +236,16 @@ app.get("/applications", async (req, res) => {
       return res.status(401).send({ message: "Unauthorized" });
     }
 
-    const teacherTuitions = await tutions.find({ teacherId }).toArray();
-    const teacherPostIds = teacherTuitions.map((t) => t.postId);
-
-    let query = { tutionId: { $in: teacherPostIds } };
+    const query = { tutionId: teacherId };
     if (req.query.applicantId) query.userId = req.query.applicantId;
-    if (req.query.tutionId) query.tutionId = req.query.tutionId;
 
     const result = await applications.find(query).toArray();
-
-    const titles = Object.fromEntries(
-      teacherTuitions.map((p) => [p.postId, p.title]),
-    );
-
-    res.send(
-      result.map((a) => ({
-        ...a,
-        tutionTitle: titles[a.tutionId] || "N/A",
-      })),
-    );
+    res.send(result);
   } catch (err) {
     res.status(500).send({ message: "Failed to load applications" });
   }
 });
+
 //Application Status Update
 app.patch("/applications/:id", async (req, res) => {
   try {
