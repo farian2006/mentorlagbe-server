@@ -370,7 +370,7 @@ app.get("/teachers/:teacherId/stats", async (req, res) => {
     const { teacherId } = req.params;
 
     const posts = await tutions
-      .find({postId: teacherId }, { projection: {postId: 1 } })
+      .find({ postId: teacherId }, { projection: { postId: 1 } })
       .toArray();
     const postIds = posts.map((p) => p.postId).filter(Boolean);
 
@@ -381,6 +381,47 @@ app.get("/teachers/:teacherId/stats", async (req, res) => {
     res.send({ totalTutions: posts.length, totalApplicants });
   } catch (err) {
     res.status(500).send({ message: "Server Error" });
+  }
+});
+//Student DashBoard Applications Find API
+app.get("/students/:userId/applications", async (req, res) => {
+  try {
+    const { userId } = req.params;
+    if (!userId) return res.status(400).send({ message: "Invalid data" });
+
+    const result = await applications
+      .find({ userId })
+      .sort({ _id: -1 })
+      .toArray();
+    res.send(result);
+  } catch (err) {
+    res.status(500).send({ message: "Server Error" });
+  }
+});
+
+app.delete("/applications/:id", async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { userId } = req.query;
+
+    if (!ObjectId.isValid(id) || !userId) {
+      return res.status(400).send({ message: "Invalid data" });
+    }
+
+    const result = await applications.deleteOne({
+      _id: new ObjectId(id),
+      userId,
+      status: { $in: ["pending", null] },
+    });
+
+    if (result.deletedCount === 0) {
+      return res
+        .status(404)
+        .send({ message: "Application not found or no longer pending" });
+    }
+    res.send({ deleted: true });
+  } catch (err) {
+    res.status(500).send({ message: "Server error" });
   }
 });
 
