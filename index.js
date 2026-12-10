@@ -377,6 +377,24 @@ app.post("/payments/checkout-verify", async (req, res) => {
     });
   }
 });
+
+//Payments API for Admin
+
+app.get("/payments", async (req, res) => {
+  try {
+    const result = await payments.find({}).sort({ paymentDate: -1 }).toArray();
+
+    res.status(200).send(result);
+  } catch (error) {
+    console.error("Failed to fetch payments:", error);
+
+    res.status(500).send({
+      success: false,
+      message: "Failed to fetch transactions",
+    });
+  }
+});
+
 //Teacher DashBoard OverView API
 app.get("/teachers/:teacherId/stats", async (req, res) => {
   try {
