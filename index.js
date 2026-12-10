@@ -47,7 +47,20 @@ app.get("/", (req, res) => {
 });
 //Users Related API
 app.get("/users", async (req, res) => {
-  const result = await users.find({}).toArray();
+  const cursor = users.find({});
+  const result = await cursor.toArray();
+  res.send(result);
+});
+
+app.patch("/users/:id/role", async (req, res) => {
+  const id = req.params.id;
+  const query = { _id: new ObjectId(id) };
+  const updatedDoc = {
+    $set: {
+      role: req.body.role,
+    },
+  };
+  const result = await users.updateOne(query, updatedDoc);
   res.send(result);
 });
 
