@@ -211,7 +211,73 @@ app.get("/tutions/by-post-id/:postId", async (req, res) => {
     res.status(500).send({ message: "Server error" });
   }
 });
+//Admin tution post get api
+app.get("/tutions", async (req, res) => {
+  try {
+    const result = await tutions.find({}).sort({ _id: -1 }).toArray();
 
+    res.status(200).send(result);
+  } catch (error) {
+    console.error("Failed to fetch tutions:", error);
+    res.status(500).send({
+      success: false,
+      message: "Failed to fetch tution posts",
+    });
+  }
+});
+//Tution Status Update API
+app.patch("/tutions/:id/status", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const { approvalStatus } = req.body;
+
+  
+
+    const allowedStatuses = ["pending", "approved", "rejected"];
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid tution ID",
+      });
+    }
+
+    if (!allowedStatuses.includes(approvalStatus)) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid approval status",
+      });
+    }
+
+    const result = await tutions.updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          approvalStatus: approvalStatus, 
+        },
+      },
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).send({
+        success: false,
+        message: "Tution post not found",
+      });
+    }
+
+    res.status(200).send({
+      success: true,
+      message: "Tution status updated successfully",
+    });
+  } catch (error) {
+    console.error("Tution Status Update Error:", error);
+
+    res.status(500).send({
+      success: false,
+      message: "Internal server error",
+    });
+  }
+});
 //Application Related API
 app.post("/applications", async (req, res) => {
   try {
@@ -379,7 +445,6 @@ app.post("/payments/checkout-verify", async (req, res) => {
 });
 
 //Payments API for Admin
-
 app.get("/payments", async (req, res) => {
   try {
     const result = await payments.find({}).sort({ paymentDate: -1 }).toArray();
