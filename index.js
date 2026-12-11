@@ -231,8 +231,6 @@ app.patch("/tutions/:id/status", async (req, res) => {
     const id = req.params.id;
     const { approvalStatus } = req.body;
 
-  
-
     const allowedStatuses = ["pending", "approved", "rejected"];
 
     if (!ObjectId.isValid(id)) {
@@ -253,7 +251,7 @@ app.patch("/tutions/:id/status", async (req, res) => {
       { _id: new ObjectId(id) },
       {
         $set: {
-          approvalStatus: approvalStatus, 
+          approvalStatus: approvalStatus,
         },
       },
     );
@@ -477,6 +475,52 @@ app.get("/teachers/:teacherId/stats", async (req, res) => {
     res.send({ totalTutions: posts.length, totalApplicants });
   } catch (err) {
     res.status(500).send({ message: "Server Error" });
+  }
+});
+//Admin Dashboard Overview
+app.get("/admin/overview", async (req, res) => {
+  try {
+    const [
+      totalUsers,
+      totalTutors,
+      totalStudents,
+      totalApprovedPosts,
+      totalPendingPosts,
+      revenueResult,
+    ] = await Promise.all([
+      users.countDocuments({}),
+      users.countDocuments({ role: "Teacher" }),
+      users.countDocuments({ role: "Student" }),
+      tutions.countDocuments({ approvalStatus: "approved" }),
+      tutions.countDocuments({ approvalStatus: "pending" }),
+      payments
+        .aggregate([
+          {
+            $group: {
+              _id: null,
+              totalRevenue: { $sum: "$amount" },
+            },
+          },
+        ])
+        .toArray(),
+    ]);
+
+    res.status(200).send({
+      success: true,
+      totalUsers,
+      totalTutors,
+      totalStudents,
+      totalApprovedPosts,
+      totalPendingPosts,
+      totalStripeRevenue: revenueResult[0]?.totalRevenue || 0,
+    });
+  } catch (error) {
+    console.error("Admin Overview Error:", error);
+
+    res.status(500).send({
+      success: false,
+      message: "Failed to fetch admin overview",
+    });
   }
 });
 //Student DashBoard Applications Find API
