@@ -64,6 +64,60 @@ app.patch("/users/:id/role", async (req, res) => {
   res.send(result);
 });
 
+//User Profile Update API
+
+app.patch("/users/:id/profile", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const { name, phone, image } = req.body;
+
+    if (!name || !name.trim()) {
+      return res.status(400).send({
+        success: false,
+        message: "Name is required.",
+      });
+    }
+
+    const query = ObjectId.isValid(id) ? { _id: new ObjectId(id) } : { id: id };
+
+    const updateData = {
+      name: name.trim(),
+      phone: phone?.trim() || "",
+      image: image || "",
+    };
+
+    await users.updateOne(query, {
+      $set: updateData,
+    });
+
+    if (typeof phone === "string") {
+      updateData.phone = phone.trim();
+    }
+
+    if (typeof image === "string" && image.trim()) {
+      updateData.image = image.trim();
+    }
+
+    const result = await users.updateOne(query, { $set: updateData });
+
+    if (result.matchedCount === 0) {
+      return res.status(404).send({
+        success: false,
+        message: "User not found.",
+      });
+    }
+    res.send({
+      success: true,
+      message: "Profile updated successfully.",
+    });
+  } catch (error) {
+    res.status(500).send({
+      success: false,
+      message: "Failed to update profile.",
+    });
+  }
+});
+
 //Tution Post API
 app.post("/tutions", async (req, res) => {
   const tution = req.body;
