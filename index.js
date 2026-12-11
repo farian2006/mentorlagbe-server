@@ -65,7 +65,6 @@ app.patch("/users/:id/role", async (req, res) => {
 });
 
 //User Profile Update API
-
 app.patch("/users/:id/profile", async (req, res) => {
   try {
     const id = req.params.id;
@@ -206,16 +205,16 @@ app.get("/tutions", async (req, res) => {
 //Tution Status Toggle API
 app.patch("/tutions/:id/status", async (req, res) => {
   const { id } = req.params;
-  const { isActive } = req.body;
+  const { approvalStatus } = req.body;
 
-  if (typeof isActive !== "boolean") {
+  if (typeof approvalStatus !== "string") {
     return res
       .status(400)
-      .send({ success: false, error: "isActive must be a boolean" });
+      .send({ success: false, error: "approval status needs to be string" });
   }
   try {
     const result = await tutions.updateOne(buildIdFilter(id), {
-      $set: { isActive },
+      $set: { approvalStatus },
     });
 
     if (result.matchedCount === 0) {
@@ -279,8 +278,8 @@ app.get("/tutions", async (req, res) => {
     });
   }
 });
-//Tution Status Update API
-app.patch("/tutions/:id/status", async (req, res) => {
+//Tution Status Update API Admin
+app.patch("/tutions/:id/status/admin", async (req, res) => {
   try {
     const id = req.params.id;
     const { approvalStatus } = req.body;
@@ -330,6 +329,57 @@ app.patch("/tutions/:id/status", async (req, res) => {
     });
   }
 });
+//tution Status update for teacher api
+app.patch("/tutions/:id/status/teacher", async (req, res) => {
+  try {
+    const id = req.params.id;
+    const { isActive } = req.body;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        success: false,
+        error: "Invalid tuition ID",
+      });
+    }
+
+    if (typeof isActive !== "boolean") {
+      return res.status(400).send({
+        success: false,
+        error: "isActive must be a boolean",
+      });
+    }
+
+    const result = await tutions.updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          isActive: isActive,
+        },
+      },
+    );
+
+    if (result.matchedCount === 0) {
+      return res.status(404).send({
+        success: false,
+        error: "Tuition not found",
+      });
+    }
+
+    res.status(200).send({
+      success: true,
+      message: `Tuition ${isActive ? "activated" : "closed"} successfully`,
+      isActive: isActive,
+    });
+  } catch (error) {
+    console.error("Failed to update tuition status:", error);
+
+    res.status(500).send({
+      success: false,
+      error: "Internal server error",
+    });
+  }
+});
+
 //Application Related API
 app.post("/applications", async (req, res) => {
   try {
