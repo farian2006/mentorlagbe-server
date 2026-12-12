@@ -30,6 +30,7 @@ export async function connectToMongoDB() {
 const connectedClient = await connectToMongoDB();
 const database = connectedClient.db("mentorlagbe");
 const users = database.collection("user");
+const sessions = database.collection("session");
 const tutions = database.collection("tutions");
 const applications = database.collection("applications");
 const payments = database.collection("payments");
@@ -45,8 +46,36 @@ const buildIdFilter = (id) => {
 app.get("/", (req, res) => {
   res.send("Mentor Lagbe Server is running");
 });
+
+const verifyToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader) {
+    res.status(401).send({ message: "Unauthorized" });
+    return;
+  }
+  const token = authHeader.split(" ")[1];
+  if (!token) {
+    res.status(401).send({ message: "Unauthorized" });
+    return;
+  }
+  const query = { token };
+  const result = await sessions.findOne(query);
+  if (!result) {
+    res.status(401).send({ message: "Unauthorized" });
+    return;
+  }
+  const userId = result.userId;
+  const userQuery = { _id: new ObjectId(userId) };
+  const user = await users.findOne(userQuery);
+  if (!user) {
+    res.status(401).send({ message: "Unauthorized" });
+    return;
+  }
+  req.user = user;
+  next();
+};
 //Users Related API
-app.get("/users", async (req, res) => {
+app.get("/users", verifyToken, async (req, res) => {
   const cursor = users.find({});
   const result = await cursor.toArray();
   res.send(result);
@@ -189,7 +218,7 @@ app.patch("/tutions/:id", async (req, res) => {
 //Tution Data Find By User Id
 app.get("/tutions", async (req, res) => {
   const query = {};
-
+  console.log(req.headers);
   if (req.query) {
     if (req.query.mode) {
       query.mode = req.query.mode;
