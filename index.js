@@ -131,6 +131,24 @@ app.get("/featured-tutions", async (req, res) => {
     .toArray();
   res.send(result);
 });
+//Browse Tutions API
+app.get("/tutions/browse", async (req, res) => {
+  try {
+    const query = {
+      approvalStatus: "approved",
+      isActive: true,
+    };
+
+    const result = await tutions.find(query).toArray();
+
+    res.status(200).send(result);
+  } catch (error) {
+    res.status(500).send({
+      message: "Failed to fetch browse tutions",
+      error: error.message,
+    });
+  }
+});
 
 //Tution Post Update API
 app.patch("/tutions/:id", async (req, res) => {
