@@ -74,14 +74,37 @@ const verifyToken = async (req, res, next) => {
   req.user = user;
   next();
 };
+
+const verifyStudent = async (req, res, next) => {
+  if (req.user.role != "Student") {
+    res.status(403).send({ message: "Forbidden" });
+    return;
+  }
+  next();
+};
+const verifyTeacher = async (req, res, next) => {
+  if (req.user.role != "Teacher") {
+    res.status(403).send({ message: "Forbidden" });
+    return;
+  }
+  next();
+};
+const verifyAdmin = async (req, res, next) => {
+  if (req.user.role != "Admin") {
+    res.status(403).send({ message: "Forbidden" });
+    return;
+  }
+  next();
+};
 //Users Related API
-app.get("/users", verifyToken, async (req, res) => {
+app.get("/users", verifyToken, verifyAdmin, async (req, res) => {
   const cursor = users.find({});
   const result = await cursor.toArray();
   res.send(result);
 });
 
-app.patch("/users/:id/role", async (req, res) => {
+//User Role Update API For Admin
+app.patch("/users/:id/role", verifyToken, verifyAdmin, async (req, res) => {
   const id = req.params.id;
   const query = { _id: new ObjectId(id) };
   const updatedDoc = {
@@ -94,7 +117,7 @@ app.patch("/users/:id/role", async (req, res) => {
 });
 
 //User Profile Update API
-app.patch("/users/:id/profile", async (req, res) => {
+app.patch("/users/:id/profile", verifyToken, async (req, res) => {
   try {
     const id = req.params.id;
     const { name, phone, image } = req.body;
@@ -147,7 +170,7 @@ app.patch("/users/:id/profile", async (req, res) => {
 });
 
 //Tution Post API
-app.post("/tutions", async (req, res) => {
+app.post("/tutions", verifyToken, verifyTeacher, async (req, res) => {
   const tution = req.body;
   const result = await tutions.insertOne(tution);
   res.send(result);
@@ -180,7 +203,7 @@ app.get("/tutions/browse", async (req, res) => {
 });
 
 //Tution Post Update API
-app.patch("/tutions/:id", async (req, res) => {
+app.patch("/tutions/:id", verifyToken, verifyTeacher, async (req, res) => {
   try {
     const { id } = req.params;
     const { title, subject, mode, fee, level, location, daysPerWeek } =
@@ -216,7 +239,7 @@ app.patch("/tutions/:id", async (req, res) => {
 });
 
 //Tution Data Find By User Id
-app.get("/tutions", async (req, res) => {
+app.get("/tutions/teacher", verifyToken, verifyTeacher, async (req, res) => {
   const query = {};
   console.log(req.headers);
   if (req.query) {
@@ -279,7 +302,7 @@ app.patch("/tutions/:id/status", async (req, res) => {
   }
 });
 //Tution Delete API
-app.delete("/tutions/:id", async (req, res) => {
+app.delete("/tutions/:id", verifyToken, verifyTeacher, async (req, res) => {
   const id = req.params.id;
   const query = { _id: new ObjectId(id) };
   const result = await tutions.deleteOne(query);
@@ -312,7 +335,7 @@ app.get("/tutions/by-post-id/:postId", async (req, res) => {
   }
 });
 //Admin tution post get api
-app.get("/tutions", async (req, res) => {
+app.get("/tutions", verifyToken, verifyAdmin, async (req, res) => {
   try {
     const result = await tutions.find({}).sort({ _id: -1 }).toArray();
 
@@ -326,109 +349,119 @@ app.get("/tutions", async (req, res) => {
   }
 });
 //Tution Status Update API Admin
-app.patch("/tutions/:id/status/admin", async (req, res) => {
-  try {
-    const id = req.params.id;
-    const { approvalStatus } = req.body;
+app.patch(
+  "/tutions/:id/status/admin",
+  verifyToken,
+  verifyAdmin,
+  async (req, res) => {
+    try {
+      const id = req.params.id;
+      const { approvalStatus } = req.body;
 
-    const allowedStatuses = ["pending", "approved", "rejected"];
+      const allowedStatuses = ["pending", "approved", "rejected"];
 
-    if (!ObjectId.isValid(id)) {
-      return res.status(400).send({
-        success: false,
-        message: "Invalid tution ID",
-      });
-    }
+      if (!ObjectId.isValid(id)) {
+        return res.status(400).send({
+          success: false,
+          message: "Invalid tution ID",
+        });
+      }
 
-    if (!allowedStatuses.includes(approvalStatus)) {
-      return res.status(400).send({
-        success: false,
-        message: "Invalid approval status",
-      });
-    }
+      if (!allowedStatuses.includes(approvalStatus)) {
+        return res.status(400).send({
+          success: false,
+          message: "Invalid approval status",
+        });
+      }
 
-    const result = await tutions.updateOne(
-      { _id: new ObjectId(id) },
-      {
-        $set: {
-          approvalStatus: approvalStatus,
+      const result = await tutions.updateOne(
+        { _id: new ObjectId(id) },
+        {
+          $set: {
+            approvalStatus: approvalStatus,
+          },
         },
-      },
-    );
+      );
 
-    if (result.matchedCount === 0) {
-      return res.status(404).send({
+      if (result.matchedCount === 0) {
+        return res.status(404).send({
+          success: false,
+          message: "Tution post not found",
+        });
+      }
+
+      res.status(200).send({
+        success: true,
+        message: "Tution status updated successfully",
+      });
+    } catch (error) {
+      console.error("Tution Status Update Error:", error);
+
+      res.status(500).send({
         success: false,
-        message: "Tution post not found",
+        message: "Internal server error",
       });
     }
-
-    res.status(200).send({
-      success: true,
-      message: "Tution status updated successfully",
-    });
-  } catch (error) {
-    console.error("Tution Status Update Error:", error);
-
-    res.status(500).send({
-      success: false,
-      message: "Internal server error",
-    });
-  }
-});
+  },
+);
 //tution Status update for teacher api
-app.patch("/tutions/:id/status/teacher", async (req, res) => {
-  try {
-    const id = req.params.id;
-    const { isActive } = req.body;
+app.patch(
+  "/tutions/:id/status/teacher",
+  verifyToken,
+  verifyTeacher,
+  async (req, res) => {
+    try {
+      const id = req.params.id;
+      const { isActive } = req.body;
 
-    if (!ObjectId.isValid(id)) {
-      return res.status(400).send({
-        success: false,
-        error: "Invalid tuition ID",
-      });
-    }
+      if (!ObjectId.isValid(id)) {
+        return res.status(400).send({
+          success: false,
+          error: "Invalid tuition ID",
+        });
+      }
 
-    if (typeof isActive !== "boolean") {
-      return res.status(400).send({
-        success: false,
-        error: "isActive must be a boolean",
-      });
-    }
+      if (typeof isActive !== "boolean") {
+        return res.status(400).send({
+          success: false,
+          error: "isActive must be a boolean",
+        });
+      }
 
-    const result = await tutions.updateOne(
-      { _id: new ObjectId(id) },
-      {
-        $set: {
-          isActive: isActive,
+      const result = await tutions.updateOne(
+        { _id: new ObjectId(id) },
+        {
+          $set: {
+            isActive: isActive,
+          },
         },
-      },
-    );
+      );
 
-    if (result.matchedCount === 0) {
-      return res.status(404).send({
+      if (result.matchedCount === 0) {
+        return res.status(404).send({
+          success: false,
+          error: "Tuition not found",
+        });
+      }
+
+      res.status(200).send({
+        success: true,
+        message: `Tuition ${isActive ? "activated" : "closed"} successfully`,
+        isActive: isActive,
+      });
+    } catch (error) {
+      console.error("Failed to update tuition status:", error);
+
+      res.status(500).send({
         success: false,
-        error: "Tuition not found",
+        error: "Internal server error",
       });
     }
-
-    res.status(200).send({
-      success: true,
-      message: `Tuition ${isActive ? "activated" : "closed"} successfully`,
-      isActive: isActive,
-    });
-  } catch (error) {
-    console.error("Failed to update tuition status:", error);
-
-    res.status(500).send({
-      success: false,
-      error: "Internal server error",
-    });
-  }
-});
+  },
+);
 
 //Application Related API
-app.post("/applications", async (req, res) => {
+app.post("/applications", verifyToken, verifyStudent, async (req, res) => {
   try {
     const { userId, tutionId } = req.body;
 
@@ -457,7 +490,7 @@ app.get("/applications/count", async (req, res) => {
   res.send({ count: result });
 });
 
-app.get("/applications", async (req, res) => {
+app.get("/applications", verifyToken, verifyTeacher, async (req, res) => {
   try {
     const teacherId = req.query.teacherId;
     if (!teacherId) {
@@ -475,7 +508,7 @@ app.get("/applications", async (req, res) => {
 });
 
 //Application Status Update
-app.patch("/applications/:id", async (req, res) => {
+app.patch("/applications/:id", verifyToken, verifyTeacher, async (req, res) => {
   try {
     const { status, userId } = req.body;
 
@@ -594,7 +627,7 @@ app.post("/payments/checkout-verify", async (req, res) => {
 });
 
 //Payments API for Admin
-app.get("/payments", async (req, res) => {
+app.get("/payments", verifyToken, verifyAdmin, async (req, res) => {
   try {
     const result = await payments.find({}).sort({ paymentDate: -1 }).toArray();
 
@@ -610,26 +643,31 @@ app.get("/payments", async (req, res) => {
 });
 
 //Teacher DashBoard OverView API
-app.get("/teachers/:teacherId/stats", async (req, res) => {
-  try {
-    const { teacherId } = req.params;
+app.get(
+  "/teachers/:teacherId/stats",
+  verifyToken,
+  verifyTeacher,
+  async (req, res) => {
+    try {
+      const { teacherId } = req.params;
 
-    const posts = await tutions
-      .find({ postId: teacherId }, { projection: { postId: 1 } })
-      .toArray();
-    const postIds = posts.map((p) => p.postId).filter(Boolean);
+      const posts = await tutions
+        .find({ postId: teacherId }, { projection: { postId: 1 } })
+        .toArray();
+      const postIds = posts.map((p) => p.postId).filter(Boolean);
 
-    const totalApplicants = postIds.length
-      ? await applications.countDocuments({ tutionId: { $in: postIds } })
-      : 0;
+      const totalApplicants = postIds.length
+        ? await applications.countDocuments({ tutionId: { $in: postIds } })
+        : 0;
 
-    res.send({ totalTutions: posts.length, totalApplicants });
-  } catch (err) {
-    res.status(500).send({ message: "Server Error" });
-  }
-});
+      res.send({ totalTutions: posts.length, totalApplicants });
+    } catch (err) {
+      res.status(500).send({ message: "Server Error" });
+    }
+  },
+);
 //Admin Dashboard Overview
-app.get("/admin/overview", async (req, res) => {
+app.get("/admin/overview", verifyToken, verifyAdmin, async (req, res) => {
   try {
     const [
       totalUsers,
@@ -675,46 +713,56 @@ app.get("/admin/overview", async (req, res) => {
   }
 });
 //Student DashBoard Applications Find API
-app.get("/students/:userId/applications", async (req, res) => {
-  try {
-    const { userId } = req.params;
-    if (!userId) return res.status(400).send({ message: "Invalid data" });
+app.get(
+  "/students/:userId/applications",
+  verifyToken,
+  verifyStudent,
+  async (req, res) => {
+    try {
+      const { userId } = req.params;
+      if (!userId) return res.status(400).send({ message: "Invalid data" });
 
-    const result = await applications
-      .find({ userId })
-      .sort({ _id: -1 })
-      .toArray();
-    res.send(result);
-  } catch (err) {
-    res.status(500).send({ message: "Server Error" });
-  }
-});
-
-app.delete("/applications/:id", async (req, res) => {
-  try {
-    const { id } = req.params;
-    const { userId } = req.query;
-
-    if (!ObjectId.isValid(id) || !userId) {
-      return res.status(400).send({ message: "Invalid data" });
+      const result = await applications
+        .find({ userId })
+        .sort({ _id: -1 })
+        .toArray();
+      res.send(result);
+    } catch (err) {
+      res.status(500).send({ message: "Server Error" });
     }
+  },
+);
 
-    const result = await applications.deleteOne({
-      _id: new ObjectId(id),
-      userId,
-      status: { $in: ["pending", null] },
-    });
+app.delete(
+  "/applications/:id",
+  verifyToken,
+  verifyStudent,
+  async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { userId } = req.query;
 
-    if (result.deletedCount === 0) {
-      return res
-        .status(404)
-        .send({ message: "Application not found or no longer pending" });
+      if (!ObjectId.isValid(id) || !userId) {
+        return res.status(400).send({ message: "Invalid data" });
+      }
+
+      const result = await applications.deleteOne({
+        _id: new ObjectId(id),
+        userId,
+        status: { $in: ["pending", null] },
+      });
+
+      if (result.deletedCount === 0) {
+        return res
+          .status(404)
+          .send({ message: "Application not found or no longer pending" });
+      }
+      res.send({ deleted: true });
+    } catch (err) {
+      res.status(500).send({ message: "Server error" });
     }
-    res.send({ deleted: true });
-  } catch (err) {
-    res.status(500).send({ message: "Server error" });
-  }
-});
+  },
+);
 
 app.listen(PORT, () => {
   console.log(`Server is running on port ${PORT}`);
